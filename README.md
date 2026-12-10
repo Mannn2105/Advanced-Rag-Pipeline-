@@ -207,7 +207,7 @@ python tests.py --test R-01
 
 The question-based evaluation requires the local index, source documents, and relevant provider credentials. The unit tests are designed to run without the full production provider stack. Results depend on the selected documents, models, and configuration. Do not interpret research-reported improvements or illustrative figures as benchmark results measured by this repository unless you reproduce and document the experiment.
 
-See [Evaluation Guide](project_docs/EVALUATION.md) for metric definitions and a reproducible comparison plan.
+See [Evaluation Guide](project_docs/EVALUATION.md) for metric definitions and a reproducible comparison plan. If the original local corpus is unavailable, see [Recovering the Hosted Evaluation Corpus](project_docs/RECOVER_HOSTED_CORPUS.md) for the authenticated, non-destructive text recovery workflow.
 
 ## Hosted smoke tests
 
