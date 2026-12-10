@@ -243,7 +243,7 @@ smoke test, not a substitute for a larger human-reviewed quality evaluation.
 ## Security and responsible use
 
 - The hosted app supports shared HTTP Basic authentication through `APP_USERNAME` and `APP_PASSWORD`. Configure both in Railway; if only one is set, protected routes fail closed with HTTP 503. If both are unset, authentication is disabled for local development.
-- The `/api/status` endpoint remains public for Railway health checks. The chat UI, query API, conversation endpoints, and document library require valid Basic credentials when authentication is configured.
+- The `/api/status` endpoint remains public for Railway health checks and returns only readiness plus aggregate document/chunk counts. Detailed diagnostics, filesystem paths, and model configuration remain behind authentication. The chat UI, query API, conversation endpoints, and document library require valid Basic credentials when authentication is configured.
 - This is a shared login, not individual user authentication: it does not provide per-user conversation ownership or document-level permissions.
 - Keep credentials in environment variables; never commit a populated `.env` file.
 - Treat retrieved documents and web results as untrusted input.
