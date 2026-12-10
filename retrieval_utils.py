@@ -1,6 +1,7 @@
 """Defensive helpers for retrieval query inputs."""
 
 import re
+from urllib.parse import urlsplit
 
 
 def normalize_hyde_query(expanded_query: object, original_query: str) -> str:
@@ -39,6 +40,35 @@ def has_web_fallback_results(web_context: object, document_context: object) -> b
         return False
     original = document_context.strip() if isinstance(document_context, str) else ""
     return web_context.strip() != original
+
+
+
+def extract_web_sources(web_context: object) -> list[dict]:
+    """Extract safe, de-duplicated source cards from Tavily context markers."""
+    if not isinstance(web_context, str) or not web_context.strip():
+        return []
+    pattern = re.compile(
+        r"^\[WEB SOURCE:\s*(https?://[^\]\s]+)\]\s*\n(.*?)(?=\n\s*---\s*\n|\n\s*\[WEB SOURCE:|$)",
+        re.IGNORECASE | re.MULTILINE | re.DOTALL,
+    )
+    sources = []
+    seen = set()
+    for match in pattern.finditer(web_context):
+        url = match.group(1).rstrip(".,;)")
+        try:
+            parsed = urlsplit(url)
+            if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+                continue
+        except ValueError:
+            continue
+        normalized = parsed._replace(fragment="").geturl()
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        excerpt = " ".join(match.group(2).split())
+        sources.append({"kind": "web", "file": parsed.hostname, "url": normalized,
+                        "excerpt": excerpt[:360] + ("…" if len(excerpt) > 360 else "")})
+    return sources
 
 
 def is_simple_query(question: str) -> bool:

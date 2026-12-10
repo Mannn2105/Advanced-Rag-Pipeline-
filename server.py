@@ -42,7 +42,7 @@ from pipeline import (
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from conversation_utils import resolve_conversation_id
-from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results
+from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results, extract_web_sources
 from generation_utils import normalize_generated_answer
 from document_utils import (
     build_document_catalog, get_reconstructed_document, build_document_diagnostics,
@@ -711,6 +711,10 @@ async def query_endpoint(request: Request):
                     "score": round(n.score, 3) if n.score else None,
                     "excerpt": excerpt[:360] + ("…" if len(excerpt) > 360 else "")
                 })
+
+            # Include verified HTTP(S) Tavily URLs alongside internal document sources.
+            if source_type == "web+docs":
+                sources.extend(extract_web_sources(compressed_context))
 
             yield send_event("sources", {"sources": sources})
             yield send_event("meta", {

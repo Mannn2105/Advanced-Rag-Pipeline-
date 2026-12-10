@@ -2,6 +2,7 @@ import unittest
 
 from retrieval_utils import (
     has_web_fallback_results,
+    extract_web_sources,
     normalize_hyde_query,
     parse_yes_no_verdict,
 )
@@ -60,6 +61,20 @@ class WebFallbackClassificationTests(unittest.TestCase):
 
     def test_non_string_values_are_safe(self):
         self.assertFalse(has_web_fallback_results(None, "docs"))
+
+
+class ExtractWebSourcesTests(unittest.TestCase):
+    def test_extracts_url_and_excerpt(self):
+        context = "[WEB SOURCE: https://example.com/article]\nUseful article text"
+        self.assertEqual(extract_web_sources(context), [{"kind": "web", "file": "example.com", "url": "https://example.com/article", "excerpt": "Useful article text"}])
+    def test_deduplicates_urls_and_ignores_unsafe_urls(self):
+        context = "[WEB SOURCE: https://example.com/a]\nFirst\n\n---\n\n[WEB SOURCE: https://example.com/a]\nDuplicate\n\n---\n\n[WEB SOURCE: javascript:alert(1)]\nUnsafe"
+        sources = extract_web_sources(context)
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]["url"], "https://example.com/a")
+    def test_empty_or_non_string_context_returns_no_sources(self):
+        self.assertEqual(extract_web_sources(""), [])
+        self.assertEqual(extract_web_sources(None), [])
 
 
 if __name__ == "__main__":
