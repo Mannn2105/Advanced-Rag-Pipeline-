@@ -40,6 +40,22 @@ class RetrievalMetricsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate_retrieval({"q1": []}, {"q1": ["a"]}, k=5)
 
+    def test_rejects_string_instead_of_chunk_id_list(self):
+        with self.assertRaisesRegex(ValueError, "must be a list"):
+            evaluate_retrieval({"q1": "chunk-1"}, {"q1": ["chunk-1"]})
+
+    def test_rejects_malformed_rankings(self):
+        with self.assertRaisesRegex(ValueError, "must be a list"):
+            evaluate_retrieval({"q1": ["chunk-1"]}, {"q1": "chunk-1"})
+
+    def test_rejects_blank_chunk_ids(self):
+        with self.assertRaisesRegex(ValueError, "invalid chunk ID"):
+            evaluate_retrieval({"q1": [" "]}, {"q1": []})
+
+    def test_rejects_non_mapping_payloads(self):
+        with self.assertRaisesRegex(ValueError, "rankings must be an object"):
+            evaluate_retrieval({"q1": ["a"]}, ["a"])
+
 
 if __name__ == "__main__":
     unittest.main()
