@@ -45,6 +45,7 @@ def retrieve_one(question: str, index, nodes_store, fast_llm) -> list[Any]:
         decompose_query,
         enforce_source_diversity,
         hyde_expand,
+        hybrid_retrieve_single,
         rag_fusion,
         rerank,
     )
@@ -62,9 +63,7 @@ def retrieve_one(question: str, index, nodes_store, fast_llm) -> list[Any]:
     vector_retriever, bm25_retriever = build_hybrid_retrievers(index, nodes_store)
     result_lists = []
     if simple_query:
-        _, original_results, original_bm25 = __import__(
-            "pipeline"
-        ).hybrid_retrieve_single(
+        _, original_results, original_bm25 = hybrid_retrieve_single(
             question, question, index, nodes_store,
             vector_retriever, bm25_retriever,
         )
