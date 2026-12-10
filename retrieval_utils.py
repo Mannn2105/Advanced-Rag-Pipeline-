@@ -76,6 +76,8 @@ def is_simple_query(question: str) -> bool:
     if not isinstance(question, str):
         return False
     normalized = " ".join(question.lower().split())
+    if not normalized:
+        return False
     words = normalized.split()
     complex_markers = (
         " compare ", " comparison ", " difference ", " versus ", " vs ",
