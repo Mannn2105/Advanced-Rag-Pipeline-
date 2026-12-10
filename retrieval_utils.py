@@ -28,6 +28,19 @@ def parse_yes_no_verdict(response: object):
     return match.group(1).upper() == "YES"
 
 
+def has_web_fallback_results(web_context: object, document_context: object) -> bool:
+    """Return True only when fallback adds content beyond the original documents.
+
+    web_fallback returns the original document context unchanged when Tavily is
+    unconfigured, fails, or returns no usable results. Those cases must not be
+    labelled as web-enriched or trigger a second generation call.
+    """
+    if not isinstance(web_context, str) or not web_context.strip():
+        return False
+    original = document_context.strip() if isinstance(document_context, str) else ""
+    return web_context.strip() != original
+
+
 def is_simple_query(question: str) -> bool:
     """Return True for short, single-intent questions that need no expansion."""
     if not isinstance(question, str):
