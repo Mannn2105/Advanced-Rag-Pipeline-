@@ -205,7 +205,7 @@ See [Evaluation Guide](project_docs/EVALUATION.md) for metric definitions and a 
 
 ## Hosted smoke tests
 
-Run read-only checks against the deployed app after a release:
+Run non-destructive checks against the deployed app after a release:
 
 ```bash
 python smoke_test.py --base-url https://your-app.up.railway.app
