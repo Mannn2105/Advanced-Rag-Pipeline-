@@ -37,6 +37,20 @@ def serialize_ranked_nodes(nodes: list[Any]) -> tuple[list[str], dict[str, dict]
     return ranked_ids, chunks
 
 
+def serialize_corpus_nodes(nodes: list[Any]) -> dict[str, dict]:
+    """Export every indexed chunk so qrels can be judged beyond retrieved results."""
+    chunks: dict[str, dict] = {}
+    for node in nodes:
+        chunk_id = str(node.node_id)
+        metadata = getattr(node, "metadata", {}) or {}
+        chunks[chunk_id] = {
+            "file_name": metadata.get("file_name", "unknown"),
+            "page_label": metadata.get("page_label", "?"),
+            "text": getattr(node, "text", ""),
+        }
+    return chunks
+
+
 def retrieve_one(question: str, index, nodes_store, fast_llm) -> list[Any]:
     """Mirror server.py's current retrieval, fusion, diversity, and rerank stages."""
     import config
@@ -134,8 +148,8 @@ def run(questions_path: Path, output_path: Path) -> dict:
     result = {
         "description": (
             "Actual ranked chunks produced by this repository's retrieval pipeline. "
-            "The qrels object is intentionally empty until a human reviews chunk text "
-            "and marks relevant chunk IDs for each question."
+            "The qrels object is intentionally empty until a human reviews all corpus "
+            "chunk text and marks relevant chunk IDs for each question."
         ),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "corpus": {
@@ -146,6 +160,7 @@ def run(questions_path: Path, output_path: Path) -> dict:
             }),
             "snapshot_path": str(snapshot_path),
         },
+        "corpus_chunks": serialize_corpus_nodes(nodes_store),
         "retrieval_config": {
             "embedding_model": config.EMBED_MODEL,
             "vector_top_k": config.VECTOR_TOP_K,
