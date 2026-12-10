@@ -1,0 +1,20 @@
+{
+  "questions": [
+    {
+      "id": "ingestion_artifacts",
+      "question": "What does the ingestion process create?"
+    },
+    {
+      "id": "provider_credentials",
+      "question": "Which credentials are used for reranking and web fallback?"
+    },
+    {
+      "id": "hosted_demo_access",
+      "question": "Is the hosted demo multi-user ready?"
+    },
+    {
+      "id": "bm25_snapshot",
+      "question": "Which file is written for BM25 retrieval?"
+    }
+  ]
+}
