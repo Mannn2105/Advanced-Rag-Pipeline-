@@ -655,8 +655,10 @@ body {
   min-width: min(100%, 260px);
   max-width: 360px;
 }
-.source-card-button { color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.source-card-button { color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
 .source-card-button:hover { border-color: var(--accent); background: var(--bg-elevated); }
+.source-web-link { color: inherit; }
+.source-web-link:hover .source-file { color: var(--accent); }
 .source-card-top { display:flex; align-items:center; gap:8px; }
 .source-note { color:var(--text-secondary); font-size:.7rem; line-height:1.5; border-top:1px solid var(--border); padding-top:7px; }
 .source-open-hint { color:var(--accent); font-size:.65rem; margin-left:auto; }
@@ -1180,14 +1182,19 @@ function renderSourceCards(sources) {
   if (!sources || !sources.length) return '';
   const cards = sources.map(s => {
     const scoreW = s.score ? Math.round(s.score * 100) : 0;
+    const isWeb = s.kind === 'web' && /^https?:\/\//i.test(s.url || '');
     const top = `<span class="source-card-top">
-      <span>📄</span>
+      <span>${isWeb ? '🌐' : '📄'}</span>
       <span class="source-file">${escHtml(s.file)}</span>
       ${s.page && s.page !== '?' ? `<span class="source-page">p.${escHtml(s.page)}</span>` : ''}
       ${s.score != null ? `<span class="source-score-bar"><span class="source-score-fill" style="display:block;width:${scoreW}%"></span></span>` : ''}
       ${s.document_id ? '<span class="source-open-hint">Open document ↗</span>' : ''}
+      ${isWeb ? '<span class="source-open-hint">Open web source ↗</span>' : ''}
     </span>`;
     const note = s.excerpt ? `<span class="source-note">${escHtml(s.excerpt)}</span>` : '';
+    if (isWeb) {
+      return `<a class="source-card source-card-button source-web-link" href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${top}${note}</a>`;
+    }
     return s.document_id
       ? `<button type="button" class="source-card source-card-button" onclick="openSourceDocument('${escHtml(s.document_id)}')">${top}${note}</button>`
       : `<div class="source-card">${top}${note}</div>`;
