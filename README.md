@@ -217,10 +217,28 @@ grounded answers, conversation continuity, and refusal behavior for an out-of-co
 question. It does not upload, delete, or re-ingest documents.
 
 If the hosted app uses HTTP Basic authentication, set `APP_USERNAME` and
-`APP_PASSWORD` in the shell environment before running the command. The script
-prints a pass/fail summary and exits non-zero if any check fails. These checks are
-a deployment smoke test, not a substitute for a larger human-reviewed quality
-evaluation.
+`APP_PASSWORD` in the same shell session before running the command.
+
+Windows PowerShell:
+
+```powershell
+$env:APP_USERNAME = "your_railway_username"
+$env:APP_PASSWORD = "your_railway_password"
+python smoke_test.py --base-url https://your-app.up.railway.app
+```
+
+macOS/Linux shell:
+
+```bash
+export APP_USERNAME="your_railway_username"
+export APP_PASSWORD="your_railway_password"
+python smoke_test.py --base-url https://your-app.up.railway.app
+```
+
+The script prints a pass/fail summary and exits non-zero if any check fails.
+HTTP 401 and 503 responses include authentication troubleshooting guidance.
+Never paste credentials into issue reports or chat. These checks are a deployment
+smoke test, not a substitute for a larger human-reviewed quality evaluation.
 
 ## Security and responsible use
 
