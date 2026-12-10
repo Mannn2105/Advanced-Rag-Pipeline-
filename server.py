@@ -43,7 +43,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from conversation_utils import resolve_conversation_id
 from request_validation import validate_query_payload
-from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results, extract_web_sources
+from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results, should_abstain_after_fallback, extract_web_sources
 from generation_utils import normalize_generated_answer
 from document_utils import (
     build_document_catalog, get_reconstructed_document, build_document_diagnostics,
@@ -545,6 +545,7 @@ async def query_endpoint(request: Request):
             crag_ok = await loop.run_in_executor(
                 None, crag_gate, question, compressed_context, fast_llm
             )
+            insufficient_context = False
             if crag_ok:
                 yield send_event("stage", {"stage": "crag", "status": "done", "label": "Context sufficient ✓"})
                 source_type = "docs"
@@ -554,13 +555,15 @@ async def query_endpoint(request: Request):
                 web_ctx = await loop.run_in_executor(
                     None, web_fallback, question, compressed_context
                 )
+                insufficient_context = should_abstain_after_fallback(
+                    crag_ok, web_ctx, compressed_context
+                )
                 if has_web_fallback_results(web_ctx, compressed_context):
                     compressed_context = web_ctx
                     source_type = "web+docs"
                 else:
-                    # web_fallback returns the original document context when
-                    # Tavily is unavailable, fails, or has no usable results.
-                    # Keep the source label accurate and avoid false web claims.
+                    # Do not generate from context already judged insufficient
+                    # when the web fallback adds no usable evidence.
                     source_type = "docs_partial"
                 yield send_event("stage", {"stage": "web", "status": "done", "label": "Web fallback complete"})
             finish_stage("crag_and_fallback")
@@ -624,46 +627,57 @@ async def query_endpoint(request: Request):
                 f"Question: {question}\n\nAnswer:"
             )
 
-            # Try streaming first, fall back to non-streaming
-            draft_tokens = []
-            try:
-                stream_resp = final_llm.stream_complete(gen_prompt)
-                for chunk in stream_resp:
-                    token = chunk.delta
-                    if token:
-                        draft_tokens.append(token)
-                        yield send_event("token", {"token": token})
-                        await asyncio.sleep(0)  # yield control for SSE flush
-            except Exception as stream_error:
+            if insufficient_context:
+                draft_answer = (
+                    "The retrieved documents do not contain enough information to answer "
+                    "this reliably, and the web fallback did not provide additional usable evidence."
+                )
+                yield send_event("token", {"token": draft_answer})
                 print(
-                    f"⚠️ Streaming generation failed; using non-streaming fallback: "
-                    f"{type(stream_error).__name__}: {stream_error}",
+                    "[CRAG] Abstaining because retrieved context was insufficient and web fallback added no evidence.",
                     flush=True,
                 )
-                draft = await loop.run_in_executor(
-                    None, final_generate_with_fallback, question, compressed_context, final_llm, fast_llm, stream_error
-                )
-                draft = normalize_generated_answer(draft)
-                if not draft:
-                    raise RuntimeError("Streaming and fallback generation both returned an empty answer.")
-                draft_tokens = [draft]
-                # Replace any partial streamed text instead of appending a duplicate answer.
-                yield send_event("correction", {"corrected_answer": draft})
+            else:
+                # Try streaming first, fall back to non-streaming
+                draft_tokens = []
+                try:
+                    stream_resp = final_llm.stream_complete(gen_prompt)
+                    for chunk in stream_resp:
+                        token = chunk.delta
+                        if token:
+                            draft_tokens.append(token)
+                            yield send_event("token", {"token": token})
+                            await asyncio.sleep(0)  # yield control for SSE flush
+                except Exception as stream_error:
+                    print(
+                        f"⚠️ Streaming generation failed; using non-streaming fallback: "
+                        f"{type(stream_error).__name__}: {stream_error}",
+                        flush=True,
+                    )
+                    draft = await loop.run_in_executor(
+                        None, final_generate_with_fallback, question, compressed_context, final_llm, fast_llm, stream_error
+                    )
+                    draft = normalize_generated_answer(draft)
+                    if not draft:
+                        raise RuntimeError("Streaming and fallback generation both returned an empty answer.")
+                    draft_tokens = [draft]
+                    # Replace any partial streamed text instead of appending a duplicate answer.
+                    yield send_event("correction", {"corrected_answer": draft})
 
-            draft_answer = normalize_generated_answer("".join(draft_tokens))
-            if not draft_answer:
-                print(
-                    "⚠️ Streaming generation returned no usable text; retrying with non-streaming generation.",
-                    flush=True,
-                )
-                draft = await loop.run_in_executor(
-                    None, final_generate_with_fallback, question, compressed_context, final_llm, fast_llm
-                )
-                draft_answer = normalize_generated_answer(draft)
+                draft_answer = normalize_generated_answer("".join(draft_tokens))
                 if not draft_answer:
-                    raise RuntimeError("Streaming and fallback generation both returned an empty answer.")
-                draft_tokens = [draft_answer]
-                yield send_event("correction", {"corrected_answer": draft_answer})
+                    print(
+                        "⚠️ Streaming generation returned no usable text; retrying with non-streaming generation.",
+                        flush=True,
+                    )
+                    draft = await loop.run_in_executor(
+                        None, final_generate_with_fallback, question, compressed_context, final_llm, fast_llm
+                    )
+                    draft_answer = normalize_generated_answer(draft)
+                    if not draft_answer:
+                        raise RuntimeError("Streaming and fallback generation both returned an empty answer.")
+                    draft_tokens = [draft_answer]
+                    yield send_event("correction", {"corrected_answer": draft_answer})
 
             yield send_event("stage", {"stage": "generate", "status": "done", "label": "Generation complete"})
             finish_stage("generate")
@@ -671,7 +685,10 @@ async def query_endpoint(request: Request):
             current_stage = "critique"
             # ── STAGE 9: Self-Critique ────────────────────────
             yield send_event("stage", {"stage": "critique", "status": "active", "label": "Self-critique..."})
-            if simple_query:
+            if insufficient_context:
+                final_answer = draft_answer
+                critique_label = "Skipped: insufficient evidence"
+            elif simple_query:
                 final_answer = draft_answer
                 print("[FAST PATH] Skipping self-critique for a simple factual question.", flush=True)
                 critique_label = "Skipped for simple question"

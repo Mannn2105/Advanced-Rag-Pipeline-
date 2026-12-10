@@ -2,6 +2,7 @@ import unittest
 
 from retrieval_utils import (
     has_web_fallback_results,
+    should_abstain_after_fallback,
     extract_web_sources,
     normalize_hyde_query,
     parse_yes_no_verdict,
@@ -62,6 +63,21 @@ class WebFallbackClassificationTests(unittest.TestCase):
 
     def test_non_string_values_are_safe(self):
         self.assertFalse(has_web_fallback_results(None, "docs"))
+
+
+class CragFallbackAbstentionTests(unittest.TestCase):
+    def test_abstains_when_crag_rejects_and_fallback_returns_original_context(self):
+        context = "Insufficient internal excerpts"
+        self.assertTrue(should_abstain_after_fallback(False, context, context))
+
+    def test_does_not_abstain_when_web_fallback_adds_evidence(self):
+        docs = "Internal document excerpts"
+        web_context = docs + "\\n[WEB SOURCE: https://example.com]\nAdditional evidence"
+        self.assertFalse(should_abstain_after_fallback(False, web_context, docs))
+
+    def test_does_not_abstain_when_crag_accepts_documents(self):
+        context = "Sufficient internal excerpts"
+        self.assertFalse(should_abstain_after_fallback(True, context, context))
 
 
 class ExtractWebSourcesTests(unittest.TestCase):
