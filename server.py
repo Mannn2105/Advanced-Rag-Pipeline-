@@ -50,6 +50,7 @@ from document_utils import (
     recovered_download_details, build_recovered_documents_zip,
 )
 from auth_utils import is_basic_auth_valid
+from status_utils import build_public_status
 from urllib.parse import quote
 
 # ── App Setup ─────────────────────────────────────────────────
@@ -159,17 +160,10 @@ async def serve_app():
 # ── Status Endpoint ───────────────────────────────────────────
 @app.get("/api/status")
 async def get_status():
-    nodes_path = os.path.join(config.QDRANT_DIR, "nodes.pkl")
-    return {
-        "ready": MODELS_LOADED,
-        "chunks": len(nodes_store) if nodes_store else 0,
-        "documents": len(build_document_catalog(nodes_store)) if nodes_store else 0,
-        "snapshot_loaded": nodes_store is not None,
-        "snapshot_exists": os.path.isfile(nodes_path),
-        "qdrant_dir": os.path.abspath(config.QDRANT_DIR),
-        "model": config.OPENROUTER_MODEL,
-        "embed_model": config.EMBED_MODEL,
-    }
+    # This endpoint is intentionally public for Railway health checks.
+    # Keep its payload to aggregate readiness data; detailed diagnostics are protected.
+    document_count = len(build_document_catalog(nodes_store)) if nodes_store else 0
+    return build_public_status(MODELS_LOADED, nodes_store, document_count)
 
 
 
