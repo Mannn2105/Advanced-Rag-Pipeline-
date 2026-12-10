@@ -51,6 +51,31 @@ def serialize_corpus_nodes(nodes: list[Any]) -> dict[str, dict]:
     return chunks
 
 
+def normalize_questions(payload: Any) -> list[tuple[str, str]]:
+    """Validate question records and normalize IDs/text before evaluation."""
+    questions = payload.get("questions") if isinstance(payload, dict) else None
+    if not isinstance(questions, list) or not questions:
+        raise ValueError("Questions file must contain a non-empty 'questions' array.")
+
+    seen_ids = set()
+    normalized = []
+    for item in questions:
+        if not isinstance(item, dict):
+            raise ValueError("Each question must be an object with 'id' and 'question'.")
+        question_id = item.get("id")
+        question = item.get("question")
+        if not isinstance(question_id, str) or not question_id.strip():
+            raise ValueError("Every question needs a non-empty string id.")
+        question_id = question_id.strip()
+        if question_id in seen_ids:
+            raise ValueError(f"Duplicate question id after trimming whitespace: {question_id}")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError(f"Question {question_id!r} needs non-empty question text.")
+        seen_ids.add(question_id)
+        normalized.append((question_id, question.strip()))
+    return normalized
+
+
 def retrieve_one(question: str, index, nodes_store, fast_llm) -> list[Any]:
     """Mirror server.py's current retrieval, fusion, diversity, and rerank stages."""
     import config
@@ -103,25 +128,7 @@ def run(questions_path: Path, output_path: Path) -> dict:
     from pipeline import init_models, load_index
 
     payload = json.loads(questions_path.read_text(encoding="utf-8"))
-    questions = payload.get("questions") if isinstance(payload, dict) else None
-    if not isinstance(questions, list) or not questions:
-        raise ValueError("Questions file must contain a non-empty 'questions' array.")
-
-    seen_ids = set()
-    normalized = []
-    for item in questions:
-        if not isinstance(item, dict):
-            raise ValueError("Each question must be an object with 'id' and 'question'.")
-        question_id = item.get("id")
-        question = item.get("question")
-        if not isinstance(question_id, str) or not question_id.strip():
-            raise ValueError("Every question needs a non-empty string id.")
-        if question_id in seen_ids:
-            raise ValueError(f"Duplicate question id: {question_id}")
-        if not isinstance(question, str) or not question.strip():
-            raise ValueError(f"Question {question_id!r} needs non-empty question text.")
-        seen_ids.add(question_id)
-        normalized.append((question_id, question.strip()))
+    normalized = normalize_questions(payload)
 
     snapshot_path = Path(config.QDRANT_DIR) / "nodes.pkl"
     if not snapshot_path.is_file():
