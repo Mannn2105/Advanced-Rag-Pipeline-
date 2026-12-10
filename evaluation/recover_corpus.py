@@ -103,9 +103,6 @@ def extract_recovered_archive(
         raise RecoveryError("Hosted document archive is not a valid ZIP file.") from exc
 
     with bundle:
-        corrupt_member = bundle.testzip()
-        if corrupt_member:
-            raise RecoveryError(f"Archive integrity check failed for {corrupt_member!r}.")
         entries: list[tuple[zipfile.ZipInfo, str]] = []
         seen: set[str] = set()
         total_size = 0
@@ -128,6 +125,12 @@ def extract_recovered_archive(
 
         if not entries:
             raise RecoveryError("The hosted archive contains no recoverable text files.")
+
+        # Enforce compressed/uncompressed size limits before testzip() reads
+        # and decompresses every member for its integrity check.
+        corrupt_member = bundle.testzip()
+        if corrupt_member:
+            raise RecoveryError(f"Archive integrity check failed for {corrupt_member!r}.")
 
         output_dir.mkdir(parents=True, exist_ok=True)
         collisions = [name for _, name in entries if (output_dir / name).exists()]
