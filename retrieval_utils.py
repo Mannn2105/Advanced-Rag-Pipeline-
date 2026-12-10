@@ -48,7 +48,7 @@ def extract_web_sources(web_context: object) -> list[dict]:
     if not isinstance(web_context, str) or not web_context.strip():
         return []
     pattern = re.compile(
-        r"^\\[WEB SOURCE:\\s*(https?://[^\\]\\s]+)\\]\\s*\\n(.*?)(?=\\n\\s*---\\s*\\n|\\n\\s*\\[WEB SOURCE:|$)",
+        r"^\[WEB SOURCE:\s*(https?://[^\]\s]+)\]\s*\n(.*?)(?=\n\s*---\s*\n|\n\s*\[WEB SOURCE:|$)",
         re.IGNORECASE | re.MULTILINE | re.DOTALL,
     )
     sources = []
