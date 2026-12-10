@@ -1,11 +1,31 @@
 """Defensive helpers for retrieval query inputs."""
 
+import re
+
 
 def normalize_hyde_query(expanded_query: object, original_query: str) -> str:
     """Use the original query when HyDE returns None, a non-string, or blank text."""
     if not isinstance(expanded_query, str) or not expanded_query.strip():
         return original_query
     return expanded_query.strip()
+
+
+def parse_yes_no_verdict(response: object):
+    """Parse a model's strict YES/NO verdict; return None for ambiguous output.
+
+    Only a leading YES or NO token is accepted. Explicit alternatives such as
+    "YES or NO" are rejected rather than interpreted as a positive verdict.
+    """
+    if not isinstance(response, str):
+        return None
+    match = re.match(
+        r"""^\s*[\"'\x60]*\s*(YES|NO)\b(?!\s*(?:OR|/)\s*(?:YES|NO)\b)""",
+        response.strip(),
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    return match.group(1).upper() == "YES"
 
 
 def is_simple_query(question: str) -> bool:

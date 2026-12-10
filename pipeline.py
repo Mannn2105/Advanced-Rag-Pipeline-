@@ -38,7 +38,7 @@ from llama_index.vector_stores.qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 
 import config
-from retrieval_utils import normalize_hyde_query
+from retrieval_utils import normalize_hyde_query, parse_yes_no_verdict
 from rerank_utils import local_cross_encoder_rerank
 from generation_utils import generate_with_fallback
 
@@ -373,6 +373,10 @@ def compress_context(query: str, raw_context: str, fast_llm=None) -> str:
 # Checks if compressed context is sufficient — if not, triggers web fallback
 def crag_gate(query: str, context_text: str, fast_llm) -> bool:
     log("CRAG", "Checking if context is sufficient...")
+    if not isinstance(context_text, str) or not context_text.strip():
+        log("CRAG", "No retrieved context — treating as insufficient", "yellow")
+        return False
+
     # Use the already-compressed context (same text that generation will see)
     # Truncate to 4000 chars max to keep Groq prompt small
     context = context_text[:4000]
@@ -395,11 +399,14 @@ def crag_gate(query: str, context_text: str, fast_llm) -> bool:
         "Reply with ONLY YES or NO:"
     )
     response = fast_llm.complete(prompt)
-    result = "YES" in response.text.strip().upper()
-    log("CRAG", "✓ Sufficient" if result else "✗ Insufficient — triggering web fallback",
-        "green" if result else "red")
-    return result
+    verdict = parse_yes_no_verdict(getattr(response, "text", None))
+    if verdict is None:
+        log("CRAG", "Unclear model verdict — treating context as insufficient", "yellow")
+        return False
 
+    log("CRAG", "✓ Sufficient" if verdict else "✗ Insufficient — triggering web fallback",
+        "green" if verdict else "red")
+    return verdict
 
 # ── STEP 9: Web Fallback ──────────────────────────────────────
 def web_fallback(query: str, doc_context: str = "") -> str:
