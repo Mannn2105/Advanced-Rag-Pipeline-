@@ -1,0 +1,11 @@
+{
+  "description": "Synthetic fixture demonstrating the evaluator; replace with human-judged project questions and actual ranked chunk IDs before reporting results.",
+  "qrels": {
+    "sample-question-1": ["chunk-a", "chunk-b"],
+    "sample-question-2": ["chunk-c"]
+  },
+  "rankings": {
+    "sample-question-1": ["chunk-x", "chunk-a", "chunk-b"],
+    "sample-question-2": ["chunk-y", "chunk-z"]
+  }
+}
