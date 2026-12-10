@@ -58,6 +58,19 @@ class SmokeTester:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as exc:
+            if exc.code == 401:
+                raise SmokeTestError(
+                    f"{method} {path}: HTTP 401 Unauthorized. This endpoint requires "
+                    "HTTP Basic authentication. In this same PowerShell window, set "
+                    "both APP_USERNAME and APP_PASSWORD to the exact Railway values, "
+                    "then rerun the smoke test. Do not share those values."
+                ) from exc
+            if exc.code == 503:
+                raise SmokeTestError(
+                    f"{method} {path}: HTTP 503 Service Unavailable. Check that both "
+                    "APP_USERNAME and APP_PASSWORD are configured in Railway and that "
+                    "the latest deployment has finished."
+                ) from exc
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise SmokeTestError(f"{method} {path}: HTTP {exc.code}: {detail}") from exc
         except (urllib.error.URLError, TimeoutError) as exc:
