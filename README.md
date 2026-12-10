@@ -171,18 +171,21 @@ python query.py
 
 The main settings are defined in `config.py`. Current defaults include:
 
-| Setting | Default | Purpose |
+| Setting | Current default | Purpose |
 |---|---|---|
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | Supporting pipeline tasks |
-| `OPENROUTER_MODEL` | `nvidia/nemotron-3-super-120b-a12b:free` | Answer generation |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Supporting pipeline tasks |
+| `OPENROUTER_MODEL` | `openrouter/free` | Answer generation (can be overridden with an environment variable) |
 | `EMBED_MODEL` | `BAAI/bge-small-en-v1.5` | Local embedding model |
 | `COHERE_RERANK` | `rerank-english-v3.0` | Passage reranking |
 | `VECTOR_TOP_K` | `15` | Vector retrieval candidates |
 | `BM25_TOP_K` | `10` | BM25 retrieval candidates |
+| `BM25_SCORE_THRESHOLD` | `0.2` | Minimum BM25 score retained |
 | `RERANK_TOP_N` | `8` | Candidates retained after reranking |
+| `MAX_CHUNKS_PER_FILE` | `5` | Maximum chunks retained per source file |
 | `CHUNK_SIZE` | `512` | Fallback chunk size |
+| `CHUNK_OVERLAP` | `100` | Fallback chunk overlap |
 
-Check `config.py` for the authoritative settings and provider requirements.
+These are the values currently defined in `config.py`; model settings that use environment variables may be overridden at runtime.
 
 ## Tests and evaluation
 
