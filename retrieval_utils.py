@@ -43,6 +43,15 @@ def has_web_fallback_results(web_context: object, document_context: object) -> b
 
 
 
+def should_abstain_after_fallback(
+    crag_sufficient: bool, web_context: object, document_context: object
+) -> bool:
+    """Abstain when CRAG rejects the documents and web fallback adds no evidence."""
+    if crag_sufficient:
+        return False
+    return not has_web_fallback_results(web_context, document_context)
+
+
 def extract_web_sources(web_context: object) -> list[dict]:
     """Extract safe, de-duplicated source cards from Tavily context markers."""
     if not isinstance(web_context, str) or not web_context.strip():
