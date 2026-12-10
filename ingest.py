@@ -21,6 +21,7 @@ os.environ["TRANSFORMERS_NO_TF"] = "1"
 #  OUTPUT: Qdrant vector store + nodes.pkl for BM25
 # ============================================================
 
+import argparse
 import sys
 import time
 import json
@@ -193,7 +194,7 @@ def save_enrich_cache(cache: dict, cache_path: str):
 
 
 # ── Main ingestion ─────────────────────────────────────────────
-def ingest():
+def ingest(docs_dir=None, qdrant_dir=None):
     from llama_index.core import VectorStoreIndex, StorageContext, Settings
     from llama_index.embeddings.huggingface import HuggingFaceEmbedding
     from llama_index.llms.groq import Groq
@@ -202,15 +203,17 @@ def ingest():
     from qdrant_client.models import Distance, VectorParams
 
     start = time.time()
+    docs_dir = Path(docs_dir or config.DOCS_DIR)
+    qdrant_dir = Path(qdrant_dir or config.QDRANT_DIR)
 
     # ── Check docs folder ─────────────────────────────────────
-    if not os.path.exists(config.DOCS_DIR):
-        os.makedirs(config.DOCS_DIR)
-        console.print(f"[yellow]Created {config.DOCS_DIR}/ — add documents, then re-run.[/yellow]")
+    if not docs_dir.exists():
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        console.print(f"[yellow]Created {docs_dir}/ — add documents, then re-run.[/yellow]")
         sys.exit(0)
 
     doc_files = [
-        f for f in Path(config.DOCS_DIR).iterdir()
+        f for f in docs_dir.iterdir()
         if f.is_file() and not f.name.startswith(".")
         and f.suffix.lower() in {".pdf", ".txt", ".md", ".docx", ".csv"}
     ]
@@ -227,7 +230,10 @@ def ingest():
     console.print(f"\n[cyan][EMBED][/cyan] Loading {config.EMBED_MODEL} onto CPU...")
     embed_model = HuggingFaceEmbedding(model_name=config.EMBED_MODEL, device="cpu")
     Settings.embed_model = embed_model
-    console.print("[green][EMBED][/green] Embedding model ready ✓")
+    embedding_dimension = len(embed_model.get_text_embedding("RAG embedding dimension check"))
+    if embedding_dimension <= 0:
+        raise RuntimeError("Embedding model returned an invalid vector dimension")
+    console.print(f"[green][EMBED][/green] Embedding model ready ✓ ({embedding_dimension} dimensions)")
 
     # ── PASS 1: Parse all documents ───────────────────────────
     use_docling = _docling_available()
@@ -300,8 +306,8 @@ def ingest():
         groq_client = Groq(model=config.GROQ_MODEL, api_key=config.GROQ_API_KEY)
 
         # Load resume cache
-        os.makedirs(config.QDRANT_DIR, exist_ok=True)
-        cache_path = os.path.join(config.QDRANT_DIR, "enrich_cache.json")
+        qdrant_dir.mkdir(parents=True, exist_ok=True)
+        cache_path = str(qdrant_dir / "enrich_cache.json")
         cache = load_enrich_cache(cache_path)
 
         enriched_nodes = []
@@ -357,16 +363,16 @@ def ingest():
         )
 
     # ── Save nodes for BM25 ───────────────────────────────────
-    os.makedirs(config.QDRANT_DIR, exist_ok=True)
-    nodes_path = os.path.join(config.QDRANT_DIR, "nodes.pkl")
+    qdrant_dir.mkdir(parents=True, exist_ok=True)
+    nodes_path = str(qdrant_dir / "nodes.pkl")
     with open(nodes_path, "wb") as f:
         pickle.dump(enriched_nodes, f)
     console.print(f"[green][CHUNK][/green] Saved {len(enriched_nodes)} nodes for BM25 ✓")
 
     # ── Build Qdrant vector index ─────────────────────────────
-    console.print(f"\n[cyan][INDEX][/cyan] Building vector index → {config.QDRANT_DIR}/...")
+    console.print(f"\n[cyan][INDEX][/cyan] Building vector index → {qdrant_dir}/...")
 
-    qdrant_client = QdrantClient(path=config.QDRANT_DIR)
+    qdrant_client = QdrantClient(path=str(qdrant_dir))
     try:
         qdrant_client.delete_collection(config.COLLECTION_NAME)
         console.print("[yellow][INDEX][/yellow] Cleared existing index")
@@ -375,7 +381,7 @@ def ingest():
 
     qdrant_client.create_collection(
         collection_name=config.COLLECTION_NAME,
-        vectors_config=VectorParams(size=1024, distance=Distance.COSINE)
+        vectors_config=VectorParams(size=embedding_dimension, distance=Distance.COSINE)
     )
 
     vector_store = QdrantVectorStore(
@@ -396,9 +402,17 @@ def ingest():
     console.print(f"   • Chunks:     [white]{len(enriched_nodes)}[/white]")
     console.print(f"   • Parser:     [white]{parser_name}[/white]")
     console.print(f"   • Enriched:   [white]{'Yes' if config.GROQ_API_KEY != 'your_groq_key_here' else 'No (add GROQ_API_KEY)'}[/white]")
-    console.print(f"   • Stored in:  [white]{config.QDRANT_DIR}/[/white]")
+    console.print(f"   • Stored in:  [white]{qdrant_dir}/[/white]")
     console.print("\n[bold cyan]Now run:[/bold cyan] python query.py")
 
 
+def main():
+    parser = argparse.ArgumentParser(description="Ingest documents into the local RAG index.")
+    parser.add_argument("--docs-dir", default=config.DOCS_DIR, help="Directory containing source documents")
+    parser.add_argument("--qdrant-dir", default=config.QDRANT_DIR, help="Directory for the Qdrant index and BM25 snapshot")
+    args = parser.parse_args()
+    ingest(docs_dir=args.docs_dir, qdrant_dir=args.qdrant_dir)
+
+
 if __name__ == "__main__":
-    ingest()
+    main()
