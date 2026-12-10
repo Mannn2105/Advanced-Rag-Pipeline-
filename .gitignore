@@ -14,6 +14,9 @@ graph_cache/
 # Test results
 test_results/
 
+# Runtime conversation data
+chat_history.json
+
 # IDE files
 .vscode/
 .idea/
