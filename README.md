@@ -71,18 +71,24 @@ See [Architecture Notes](project_docs/ARCHITECTURE.md) for more detail.
 
 ```text
 .
-├── project_docs/        # Architecture and evaluation documentation
-├── .env.example         # Placeholder environment configuration
-├── docs/                # Documents available for ingestion
-├── config.py            # Model, retrieval and application settings
-├── ingest.py            # Document parsing, enrichment and indexing
-├── pipeline.py          # Retrieval and generation pipeline
-├── query.py             # Terminal question-answering interface
-├── server.py            # FastAPI server and streaming endpoint
-├── app.html             # Browser chat interface
-├── landing.html         # Project landing page
-├── tests.py             # Question-based regression/evaluation runner
-└── requirements.txt     # Python dependencies
+├── evaluation/           # Offline retrieval metrics, runner, and question templates
+├── project_docs/         # Architecture, setup, and evaluation guides
+├── docs/                 # Documents available for ingestion
+├── tests/                # Focused unit tests used by CI
+├── .env.example          # Placeholder environment configuration
+├── config.py             # Model, retrieval, and application settings
+├── ingest.py             # Document parsing, enrichment, and indexing
+├── pipeline.py           # Retrieval and generation pipeline
+├── retrieval_utils.py    # Retrieval helpers and web-source extraction
+├── request_validation.py # Query API request validation
+├── status_utils.py       # Minimal public health-status response
+├── query.py              # Terminal question-answering interface
+├── server.py             # FastAPI server and streaming endpoint
+├── app.html              # Browser chat interface
+├── landing.html           # Project landing page
+├── smoke_test.py         # Non-destructive hosted deployment checks
+├── tests.py              # Corpus-dependent question evaluation runner
+└── requirements.txt      # Python dependencies
 ```
 
 Generated vector stores, caches, local documents, test outputs, and secrets should remain local unless intentionally prepared for sharing.
