@@ -5,6 +5,7 @@ from retrieval_utils import (
     extract_web_sources,
     normalize_hyde_query,
     parse_yes_no_verdict,
+    is_simple_query,
 )
 
 
@@ -75,6 +76,36 @@ class ExtractWebSourcesTests(unittest.TestCase):
     def test_empty_or_non_string_context_returns_no_sources(self):
         self.assertEqual(extract_web_sources(""), [])
         self.assertEqual(extract_web_sources(None), [])
+
+
+class SimpleQueryClassificationTests(unittest.TestCase):
+    def test_short_single_fact_questions_use_fast_path(self):
+        for question in (
+            "What is BM25?",
+            "Who developed Python?",
+            "What does RAG stand for?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(is_simple_query(question))
+
+    def test_multi_intent_questions_use_full_path(self):
+        for question in (
+            "Compare BM25 and vector search.",
+            "What is RAG and how does it work?",
+            "Explain why reranking improves retrieval.",
+            "What are the pros and cons of HyDE?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(is_simple_query(question))
+
+    def test_long_questions_use_full_path(self):
+        question = "Explain the retrieval process in detail, including how the system combines semantic and keyword search results."
+        self.assertFalse(is_simple_query(question))
+
+    def test_invalid_input_does_not_use_fast_path(self):
+        for question in (None, 123, [], ""):
+            with self.subTest(question=question):
+                self.assertFalse(is_simple_query(question))
 
 
 if __name__ == "__main__":
