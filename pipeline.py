@@ -38,7 +38,11 @@ from llama_index.vector_stores.qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 
 import config
-from retrieval_utils import normalize_hyde_query, parse_yes_no_verdict
+from retrieval_utils import (
+    normalize_hyde_query,
+    parse_yes_no_verdict,
+    has_web_fallback_results,
+)
 from rerank_utils import local_cross_encoder_rerank
 from generation_utils import generate_with_fallback
 
@@ -668,11 +672,14 @@ def run_pipeline(query: str, index, nodes_store: list, fast_llm, final_llm) -> d
             source_type = "docs_insufficient"
         else:
             web_ctx = web_fallback(query, doc_context=compressed_context)
-            if web_ctx:
+            if has_web_fallback_results(web_ctx, compressed_context):
                 draft = final_generate_with_fallback(query, web_ctx, final_llm, fast_llm)
                 compressed_context = web_ctx
                 source_type = "web+docs"
             else:
+                # Tavily may be unavailable or return no usable results. In that
+                # case web_fallback returns the original document context unchanged.
+                # Keep the source label honest and avoid regenerating the same draft.
                 source_type = "docs_partial"
     else:
         source_type = "docs"
