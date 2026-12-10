@@ -42,7 +42,7 @@ from pipeline import (
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from conversation_utils import resolve_conversation_id
-from retrieval_utils import normalize_hyde_query, is_simple_query
+from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results
 from generation_utils import normalize_generated_answer
 from document_utils import (
     build_document_catalog, get_reconstructed_document, build_document_diagnostics,
@@ -551,10 +551,13 @@ async def query_endpoint(request: Request):
                 web_ctx = await loop.run_in_executor(
                     None, web_fallback, question, compressed_context
                 )
-                if web_ctx:
+                if has_web_fallback_results(web_ctx, compressed_context):
                     compressed_context = web_ctx
                     source_type = "web+docs"
                 else:
+                    # web_fallback returns the original document context when
+                    # Tavily is unavailable, fails, or has no usable results.
+                    # Keep the source label accurate and avoid false web claims.
                     source_type = "docs_partial"
                 yield send_event("stage", {"stage": "web", "status": "done", "label": "Web fallback complete"})
             finish_stage("crag_and_fallback")
