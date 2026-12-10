@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only smoke tests for a deployed Advanced RAG Pipeline instance.
+"""Non-destructive smoke tests for a deployed Advanced RAG Pipeline instance.
 
 Usage:
   python smoke_test.py --base-url https://your-app.up.railway.app
@@ -9,7 +9,7 @@ Optional HTTP Basic Auth:
 
 The script checks health, recovered document downloads, the ZIP archive,
 SSE completion, source metadata, and a small set of corpus-grounded questions.
-It never uploads, deletes, or re-ingests documents.
+It never uploads, deletes, or re-ingests documents. It removes the temporary\nconversation created for its own checks.
 """
 from __future__ import annotations
 
@@ -248,12 +248,24 @@ class SmokeTester:
 
         self.check("Out-of-corpus refusal", unsupported_question)
 
+        def cleanup_conversation():
+            _, _, raw = self.request(
+                f"/api/conversations/{urllib.parse.quote(convo_id, safe='')}",
+                method="DELETE",
+            )
+            result = json.loads(raw)
+            if result.get("status") != "deleted":
+                raise SmokeTestError(f"unexpected cleanup response: {result}")
+            return "temporary smoke-test conversation removed"
+
+        self.check("Smoke-test conversation cleanup", cleanup_conversation)
+
         print(f"\nResult: {self.passed} passed, {self.failed} failed")
         return 0 if self.failed == 0 else 1
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Read-only hosted RAG smoke tests")
+    parser = argparse.ArgumentParser(description="Non-destructive hosted RAG smoke tests")
     parser.add_argument("--base-url", required=True, help="Base URL, e.g. https://your-app.up.railway.app")
     parser.add_argument("--timeout", type=int, default=90)
     args = parser.parse_args()
