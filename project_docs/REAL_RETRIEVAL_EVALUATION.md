@@ -16,7 +16,7 @@ For complex questions, query decomposition and HyDE use the configured fast LLM.
 
 ## 2. Review and judge relevance
 
-Open `evaluation/actual_retrieval_run.json`. For each question, inspect `retrieved_chunks` and its chunk text. In the top-level `qrels` object, add the IDs of every chunk that genuinely contains information needed to answer that question.
+Open `evaluation/actual_retrieval_run.json`. For each question, inspect the full `corpus_chunks` collection, not just `retrieved_chunks`. This lets you judge relevant chunks that the current retriever failed to return. In the top-level `qrels` object, add the IDs of every corpus chunk that genuinely contains information needed to answer that question. `retrieved_chunks` is the ranked subset returned by the retriever.
 
 Example shape (illustrative IDs only — use IDs from your generated file):
 
@@ -26,7 +26,7 @@ Example shape (illustrative IDs only — use IDs from your generated file):
 }
 ```
 
-Do not mark a chunk relevant merely because it contains matching keywords. Judge whether it contains useful evidence for answering the question. Ideally, review all indexed chunks for each question, not only the retrieved top results, to avoid incomplete relevance judgments.
+Do not mark a chunk relevant merely because it contains matching keywords. Judge whether it contains useful evidence for answering the question. Review all indexed chunks for each question to avoid incomplete relevance judgments. If the corpus is large, split the judging work into manageable batches while retaining the complete chunk ID set.
 
 ## 3. Calculate metrics
 
