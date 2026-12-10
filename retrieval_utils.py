@@ -13,12 +13,16 @@ def normalize_hyde_query(expanded_query: object, original_query: str) -> str:
 def parse_yes_no_verdict(response: object):
     """Parse a model's strict YES/NO verdict; return None for ambiguous output.
 
-    Only a leading YES or NO token is accepted. This prevents text such as
-    "I cannot answer YES" or "yesterday" from being treated as a positive verdict.
+    Only a leading YES or NO token is accepted. Explicit alternatives such as
+    "YES or NO" are rejected rather than interpreted as a positive verdict.
     """
     if not isinstance(response, str):
         return None
-    match = re.match(r"""^\s*[\"'\x60]*\s*(YES|NO)\b""", response.strip(), re.IGNORECASE)
+    match = re.match(
+        r"""^\s*[\"'\x60]*\s*(YES|NO)\b(?!\s*(?:OR|/)\s*(?:YES|NO)\b)""",
+        response.strip(),
+        re.IGNORECASE,
+    )
     if not match:
         return None
     return match.group(1).upper() == "YES"
