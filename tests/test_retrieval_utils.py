@@ -103,7 +103,7 @@ class SimpleQueryClassificationTests(unittest.TestCase):
         self.assertFalse(is_simple_query(question))
 
     def test_invalid_input_does_not_use_fast_path(self):
-        for question in (None, 123, [], "", "   \\n  "):
+        for question in (None, 123, [], "", "   \n  "):
             with self.subTest(question=question):
                 self.assertFalse(is_simple_query(question))
 
