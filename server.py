@@ -42,6 +42,7 @@ from pipeline import (
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import defaultdict
 from conversation_utils import resolve_conversation_id
+from request_validation import validate_query_payload
 from retrieval_utils import normalize_hyde_query, is_simple_query, has_web_fallback_results, extract_web_sources
 from generation_utils import normalize_generated_answer
 from document_utils import (
@@ -292,12 +293,20 @@ async def rename_conversation(conversation_id: str, request: Request):
 # ── SSE Query Endpoint ────────────────────────────────────────
 @app.post("/api/query")
 async def query_endpoint(request: Request):
-    body = await request.json()
-    question = body.get("question", "").strip()
-    conversation_id = resolve_conversation_id(body)
+    try:
+        body = await request.json()
+    except (ValueError, UnicodeDecodeError):
+        return JSONResponse(status_code=400, content={"error": "Request body must contain valid JSON."})
 
-    if not question:
-        return JSONResponse(status_code=400, content={"error": "Empty question"})
+    try:
+        question, supplied_conversation_id = validate_query_payload(body)
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"error": str(exc)})
+
+    conversation_id = resolve_conversation_id(
+        {"conversation_id": supplied_conversation_id}
+    )
+
     if not MODELS_LOADED:
         return JSONResponse(status_code=503, content={"error": "Models not loaded yet"})
 
