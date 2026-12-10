@@ -9,7 +9,8 @@ Optional HTTP Basic Auth:
 
 The script checks health, recovered document downloads, the ZIP archive,
 SSE completion, source metadata, and a small set of corpus-grounded questions.
-It never uploads, deletes, or re-ingests documents. It removes the temporary\nconversation created for its own checks.
+It never uploads, deletes, or re-ingests documents. It removes the temporary
+conversation created for its own checks.
 """
 from __future__ import annotations
 
