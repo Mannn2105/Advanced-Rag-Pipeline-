@@ -20,7 +20,7 @@ COHERE_RERANK  = "rerank-english-v3.0"     # best free reranker
 CROSS_ENCODER_MODEL  = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # sentence scoring (22MB)
 
 # ── Retrieval Settings ───────────────────────────────────────
-VECTOR_TOP_K          = 15    # chunks per vector search (per sub-query × 2: HyDE + original)
+VECTOR_TOP_K          = 15    # maximum chunks returned by each vector search
 BM25_TOP_K            = 10    # chunks per BM25 search
 BM25_SCORE_THRESHOLD  = 0.2   # filter junk BM25 matches below this score
 RERANK_TOP_N          = 8     # chunks surviving reranking — raised to 6 to catch late-doc chunks
