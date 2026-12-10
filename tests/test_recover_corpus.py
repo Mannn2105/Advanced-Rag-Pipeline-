@@ -3,6 +3,7 @@ import unittest
 import zipfile
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 from evaluation.recover_corpus import (
     RecoveryError,
@@ -36,6 +37,17 @@ class RecoverCorpusTests(unittest.TestCase):
             result = extract_recovered_archive(payload.getvalue(), output)
             self.assertEqual(len(result), 2)
             self.assertEqual((output / "guide.md").read_text(), "# Guide")
+
+    def test_rejects_oversized_member_before_integrity_scan(self):
+        payload = BytesIO()
+        with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("large.md", "x" * (25 * 1024 * 1024 + 1))
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("zipfile.ZipFile.testzip", side_effect=AssertionError("integrity scan ran")) as scan:
+                with self.assertRaisesRegex(RecoveryError, "exceeds 25 MB"):
+                    extract_recovered_archive(payload.getvalue(), Path(directory))
+                scan.assert_not_called()
 
     def test_existing_files_are_not_overwritten_by_default(self):
         payload = BytesIO()
